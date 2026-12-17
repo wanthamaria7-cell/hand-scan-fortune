@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>สแกนมือทำนายดวง 64 ดวง (Android &amp; PC)</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background-color: #2b2d31;
+      color: #ffffff;
+      font-family: system-ui, -apple-system, "Noto Sans Thai", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 16px;
+    }
+
+    .top-logo {
+      max-height: 60px;
+      max-width: min(82vw, 280px);
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+    }
+
+    .camera-box {
+      position: relative;
+      width: min(95vw, 760px);
+      aspect-ratio: 16 / 9;
+      background-color: #1e1f22;
+      border: 3px solid #80848e;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    @media (max-width: 640px) {
+      .camera-box {
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        border-radius: 14px;
+      }
+    }
+
+    video, canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    canvas {
+      pointer-events: none;
+    }
+
+    .mirror {
+      transform: scaleX(-1);
+    }
+
+    .hold-cue {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 3;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      min-width: min(88%, 340px);
+      padding: 10px 14px;
+      border-radius: 12px;
+      background-color: rgba(20, 21, 24, 0.85);
+      border: 1.5px solid rgba(0, 255, 102, 0.65);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      pointer-events: none;
+      text-align: center;
+    }
+
+    .hold-cue.active {
+      display: flex;
+    }
+
+    .hold-cue-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #7dffb0;
+    }
+
+    .pulse-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background-color: #00ff66;
+      animation: pulse 1s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(0.85); opacity: 0.65; }
+      50% { transform: scale(1.25); opacity: 1; }
+    }
+
+    .hold-cue-sub {
+      font-size: 12px;
+      color: #e3e5e8;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background-color: rgba(255, 255, 255, 0.16);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      width: 0%;
+      height: 100%;
+      background-color: #00ff66;
+      transition: width 0.08s linear;
+    }
+
+    .overlay-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      background-color: rgba(30, 31, 34, 0.94);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 20px;
+      gap: 12px;
+    }
+
+    .overlay-screen.active {
+      display: flex;
+    }
+
+    .spinner {
+      width: 44px;
+      height: 44px;
+      border: 4px solid #4e5058;
+      border-top-color: #00ff66;
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .luck-badge {
+      font-size: 13px;
+      font-weight: 700;
+      color: #00ff66;
+      background-color: rgba(0, 255, 102, 0.12);
+      border: 1px solid rgba(0, 255, 102, 0.4);
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    .luck-title {
+      font-size: 22px;
+      font-weight: 700;
+      margin: 0;
+      color: #ffffff;
+    }
+
+    .luck-desc {
+      font-size: 14.5px;
+      line-height: 1.5;
+      max-width: 540px;
+      margin: 0;
+      color: #dbdee1;
+    }
+
+    .sig-note {
+      font-size: 12px;
+      color: #949ba4;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .status {
+      font-size: 13.5px;
+      color: #b5bac1;
+      min-height: 20px;
+      max-width: 680px;
+      line-height: 1.45;
+      text-align: center;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    button {
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #ffffff;
+      background-color: #4e5058;
+      border: 1px solid #6d6f78;
+      border-radius: 8px;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background-color 0.15s;
+    }
+
+    button:hover:not(:disabled) {
+      background-color: #6d6f78;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    #startBtn {
+      background-color: #5865f2;
+      border-color: #5865f2;
+    }
+
+    #startBtn:hover:not(:disabled) {
+      background-color: #4752c4;
+    }
+
+    #playPromptBtn {
+      background-color: #d97706;
+      border-color: #d97706;
+      display: none;
+    }
+
+    #playPromptBtn.visible {
+      display: inline-block;
+    }
+
+    #retryBtn {
+      background-color: #248046;
+      border-color: #248046;
+      margin-top: 4px;
+    }
+
+    #retryBtn:hover:not(:disabled) {
+      background-color: #1e6b3a;
+    }
+  </style>
+</head>
+<body>
+
+  <img
+    src="https://s.imgz.io/2026/12/15/ab8a069b-8da6-4ca4-88e5-7f938869adaeb6e2d5352c2c3f35.png"
+    alt="Logo"
+    class="top-logo"
+  />
+
+  <div class="camera-box">
+    <video id="video" class="mirror" autoplay playsinline muted></video>
+    <canvas id="overlay" class="mirror"></canvas>
+
+    <div class="hold-cue" id="holdCue">
+      <div class="hold-cue-title">
+        <span class="pulse-dot"></span>
+        <span>อยู่นิ่งๆ อย่าขยับมือจนกว่าจะครบ 5 วินาที</span>
+      </div>
+      <div class="hold-cue-sub" id="holdCueTimer">กำลังสแกน... เหลืออีก 5.0 วิ</div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+    </div>
+
+    <div class="overlay-screen" id="loadingScreen">
+      <div class="spinner"></div>
+      <div style="font-size: 16px; font-weight: 600;">ตรวจจับมือครบ 5 วินาทีแล้ว...</div>
+      <div style="font-size: 13px; color: #b5bac1;">กำลังคำนวณสัดส่วนรูปทรงมือและเทียบดวง 64 ดวง</div>
+    </div>
+
+    <div class="overlay-screen" id="resultScreen">
+      <div class="luck-badge" id="luckNumber">ดวงที่ 1 / 64</div>
+      <h2 class="luck-title" id="luckTitle">มหาโชคลาภ</h2>
+      <p class="luck-desc" id="luckDesc">คำทำนายของคุณจะปรากฏที่นี่</p>
+      <div class="sig-note" id="sigText">รหัสรูปทรงมือ: -</div>
+      <button id="retryBtn">สแกนใหม่อีกครั้ง</button>
+    </div>
+  </div>
+
+  <div class="status" id="status">กำลังโหลดโมเดลตรวจจับมือและแขน...</div>
+
+  <div class="controls">
+    <button id="startBtn" disabled>เปิดกล้อง</button>
+    <button id="playPromptBtn">แตะเพื่อเริ่มเล่นวิดีโอ</button>
+    <button id="switchBtn" disabled>สลับกล้อง</button>
+    <button id="stopBtn" disabled>ปิดกล้อง</button>
+  </div>
+
+  <script type="module">
+    import {
+      FilesetResolver,
+      HandLandmarker,
+      PoseLandmarker
+    } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+    const video = document.getElementById("video");
+    const overlay = document.getElementById("overlay");
+    const ctx = overlay.getContext("2d");
+    const statusEl = document.getElementById("status");
+    const holdCue = document.getElementById("holdCue");
+    const holdCueTimer = document.getElementById("holdCueTimer");
+    const progressFill = document.getElementById("progressFill");
+    const loadingScreen = document.getElementById("loadingScreen");
+    const resultScreen = document.getElementById("resultScreen");
+    const luckNumberEl = document.getElementById("luckNumber");
+    const luckTitleEl = document.getElementById("luckTitle");
+    const luckDescEl = document.getElementById("luckDesc");
+    const sigTextEl = document.getElementById("sigText");
+    const retryBtn = document.getElementById("retryBtn");
+    const startBtn = document.getElementById("startBtn");
+    const playPromptBtn = document.getElementById("playPromptBtn");
+    const switchBtn = document.getElementById("switchBtn");
+    const stopBtn = document.getElementById("stopBtn");
+
+    const LUCK_TITLES = [
+      "มหาโชคลาภ", "รุ่งเรืองก้าวหน้า", "สมปรารถนา", "โชคหล่นทับ", "เจริญรุ่งโรจน์", "มั่งคั่งมั่นคง", "สุขสมหวัง", "ผู้ใหญ่เมตตา",
+      "การงานรุ่ง", "การเงินคล่องตัว", "โชคดีไม่คาดฝัน", "มีเกียรติยศ", "พ้นเคราะห์ภัย", "ก้าวกระโดด", "ราบรื่นไร้กังวล", "สำเร็จดั่งใจ",
+      "โชคลาภทางไกล", "เสน่ห์แรง", "มิตรดีหนุนหลัง", "ชนะอุปสรรค", "ดวงเปิดเต็มที่", "เฮงรับทรัพย์", "ชีวิตก้าวไกล", "สมดุลลงตัว",
+      "โอกาสทองมาถึง", "ปัญญาเฉียบแหลม", "คนรักซัพพอร์ต", "บ้านร่มเย็น", "สุขภาพแข็งแรง", "เดินทางปลอดภัย", "ได้ข่าวดี", "เริ่มต้นสิ่งใหม่ดี",
+      "อดทนแล้วได้ดี", "ค่อยเป็นค่อยไปดี", "ช้าแต่ชัวร์", "ระวังคำพูดนิดหน่อย", "เก็บออมไว้ก่อน", "พักผ่อนเติมพลัง", "ทบทวนแผนการ", "ใจเย็นแล้วจะดี",
+      "มีคนช่วยแก้ปัญหา", "การเจรจาสำเร็จ", "ได้ลาภเล็กน้อย", "ดวงกลางๆ เรื่อยๆ", "ระวังของหล่นหาย", "อย่ารีบตัดสินใจ", "ดูแลสุขภาพด้วย", "ทำบุญเสริมดวง",
+      "เปลี่ยนมุมมองใหม่", "เรียนรู้สิ่งใหม่", "วางแผนระยะยาว", "ลดความกังวลลง", "ช่วยเหลือผู้อื่นแล้วดี", "รักษาคำมั่นสัญญา", "ตั้งสติให้มั่น", "ปรับตัวเก่ง",
+      "โชคมาช่วงปลาย", "มีลุ้นรางวัล", "งานเข้าแบบรัวๆ", "ผู้ใหญ่เอ็นดู", "หัวใจเบิกบาน", "ผ่านพ้นบททดสอบ", "ดวงพลิกฟื้นดี", "มงคลสูงสุด"
+    ];
+
+    const LUCK_TEMPLATES = [
+      "ช่วงนี้พลังงานดีมาก หยิบจับสิ่งใดมักได้รับความร่วมมือและผลลัพธ์น่าพอใจ",
+      "มีเกณฑ์ได้รับข่าวดีหรือโอกาสใหม่ที่ช่วยต่อยอดความก้าวหน้าในระยะสั้น",
+      "หากตั้งใจทำต่อเนื่องจะเห็นความเปลี่ยนแปลงในทางที่ดีขึ้นอย่างชัดเจน",
+      "เหมาะกับการเริ่มต้นวางแผนหรือพูดคุยเรื่องสำคัญกับคนที่ไว้ใจได้"
+    ];
+
+    const FORTUNE_64 = Array.from({ length: 64 }, (_, i) => {
+      const num = i + 1;
+      const title = LUCK_TITLES[i];
+      const detail = LUCK_TEMPLATES[i % LUCK_TEMPLATES.length];
+      return {
+        number: num,
+        title,
+        desc: `ดวงที่ ${num} (${title}): ${detail}`
+      };
+    });
+
+    let stream = null;
+    let facingMode = "user";
+    let handLandmarker = null;
+    let poseLandmarker = null;
+    let animFrameId = null;
+    let lastVideoTime = -1;
+    let audioCtx = null;
+
+    const REQUIRED_DETECT_MS = 5000;
+    let handDetectedAccumulatedMs = 0;
+    let lastFrameTimestamp = null;
+    let isReadingComplete = false;
+    let loadingTimeoutId = null;
+    let sampledHands = [];
+
+    const HAND_BONES = [
+      [0, 1], [1, 2], [2, 3], [3, 4],
+      [0, 5], [5, 6], [6, 7], [7, 8],
+      [0, 9], [9, 10], [10, 11], [11, 12],
+      [0, 13], [13, 14], [14, 15], [15, 16],
+      [0, 17], [17, 18], [18, 19], [19, 20],
+      [5, 9], [9, 13], [13, 17]
+    ];
+
+    const ARM_BONES = [
+      [11, 13], [13, 15],
+      [12, 14], [14, 16]
+    ];
+    const ARM_JOINTS = [11, 12, 13, 14, 15, 16];
+
+    function playScanCompleteChime() {
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+
+        if (!audioCtx) {
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+
+        const now = audioCtx.currentTime;
+        const notes = [523.25, 659.25, 783.99];
+
+        notes.forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+
+          osc.type = "sine";
+          const startTime = now + idx * 0.11;
+          const duration = 0.45;
+
+          osc.frequency.setValueAtTime(freq, startTime);
+
+          gain.gain.setValueAtTime(0.0001, startTime);
+          gain.gain.exponentialRampToValueAtTime(0.14, startTime + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+
+          osc.start(startTime);
+          osc.stop(startTime + duration + 0.02);
+        });
+      } catch (err) {
+        console.warn("Audio chime skipped:", err);
+      }
+    }
+
+    function updateHoldCue(active, elapsedMs = 0) {
+      holdCue.classList.toggle("active", active);
+      const clampedMs = Math.min(REQUIRED_DETECT_MS, Math.max(0, elapsedMs));
+      const pct = (clampedMs / REQUIRED_DETECT_MS) * 100;
+      const remainingSec = Math.max(0, (REQUIRED_DETECT_MS - clampedMs) / 1000).toFixed(1);
+      progressFill.style.width = `${pct}%`;
+      holdCueTimer.textContent = `ค้างท่ามือให้นิ่ง... เหลืออีก ${remainingSec} วินาที`;
+    }
+
+    function normalizeHandLandmarks(landmarks) {
+      const wrist = landmarks[0];
+      const midMcp = landmarks[9];
+
+      const dx = midMcp.x - wrist.x;
+      const dy = midMcp.y - wrist.y;
+      const palmScale = Math.hypot(dx, dy) || 1e-5;
+
+      const angle = Math.atan2(dy, dx);
+      const targetAngle = -Math.PI / 2;
+      const rot = targetAngle - angle;
+      const cosA = Math.cos(rot);
+      const sinA = Math.sin(rot);
+
+      return landmarks.map((pt) => {
+        const sx = (pt.x - wrist.x) / palmScale;
+        const sy = (pt.y - wrist.y) / palmScale;
+        const sz = (pt.z || 0) / palmScale;
+
+        const rx = sx * cosA - sy * sinA;
+        const ry = sx * sinA + sy * cosA;
+        return { x: rx, y: ry, z: sz };
+      });
+    }
+
+    function averageNormalizedHands(samples) {
+      const count = samples.length;
+      const avg = Array.from({ length: 21 }, () => ({ x: 0, y: 0, z: 0 }));
+
+      for (const normHand of samples) {
+        for (let i = 0; i < 21; i++) {
+          avg[i].x += normHand[i].x / count;
+          avg[i].y += normHand[i].y / count;
+          avg[i].z += normHand[i].z / count;
+        }
+      }
+      return avg;
+    }
+
+    function computeHandLuckIndex(samples) {
+      const avgHand = averageNormalizedHands(samples);
+
+      const quantized = [];
+      for (let i = 1; i < 21; i++) {
+        quantized.push(Math.round(avgHand[i].x * 10));
+        quantized.push(Math.round(avgHand[i].y * 10));
+      }
+
+      const tips = [4, 8, 12, 16, 20];
+      for (const tipIdx of tips) {
+        const dist = Math.hypot(avgHand[tipIdx].x, avgHand[tipIdx].y);
+        quantized.push(Math.round(dist * 10));
+      }
+
+      let hash = 0x811c9dc5;
+      for (const val of quantized) {
+        const byteVal = ((val % 256) + 256) % 256;
+        hash ^= byteVal;
+        hash = Math.imul(hash, 0x01000193);
+      }
+
+      const unsignedHash = hash >>> 0;
+      const index = unsignedHash % 64;
+      const hexSig = unsignedHash.toString(16).toUpperCase().padStart(8, "0");
+
+      return { index, sig: hexSig };
+    }
+
+    function resetFortuneFlow() {
+      isReadingComplete = false;
+      handDetectedAccumulatedMs = 0;
+      lastFrameTimestamp = null;
+      sampledHands = [];
+      updateHoldCue(false, 0);
+      if (loadingTimeoutId) {
+        clearTimeout(loadingTimeoutId);
+        loadingTimeoutId = null;
+      }
+      loadingScreen.classList.remove("active");
+      resultScreen.classList.remove("active");
+    }
+
+    function triggerLoadingAndHandLuck() {
+      isReadingComplete = true;
+      updateHoldCue(false, REQUIRED_DETECT_MS);
+      ctx.clearRect(0, 0, overlay.width, overlay.height);
+      loadingScreen.classList.add("active");
+      resultScreen.classList.remove("active");
+      statusEl.textContent = "กำลังคำนวณรหัสรูปทรงมือและดวงชะตาจาก 64 ดวง...";
+      playScanCompleteChime();
+
+      const { index, sig } = sampledHands.length > 0
+        ? computeHandLuckIndex(sampledHands)
+        : { index: 0, sig: "00000000" };
+
+      loadingTimeoutId = setTimeout(() => {
+        const picked = FORTUNE_64[index];
+
+        loadingScreen.classList.remove("active");
+        luckNumberEl.textContent = `ดวงที่ ${picked.number} / 64`;
+        luckTitleEl.textContent = picked.title;
+        luckDescEl.textContent = picked.desc;
+        sigTextEl.textContent = `รหัสรูปทรงมือ (Signature): ${sig}`;
+        resultScreen.classList.add("active");
+        statusEl.textContent = `ทำนายเสร็จสิ้น: ได้ดวงที่ ${picked.number} จากทั้งหมด 64 ดวง (รหัส ${sig})`;
+      }, 1800);
+    }
+
+    async function initModels() {
+      try {
+        const vision = await FilesetResolver.forVisionTasks(
+          "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+        );
+
+        handLandmarker = await HandLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath:
+              "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+            delegate: "GPU"
+          },
+          runningMode: "VIDEO",
+          numHands: 2,
+          minHandDetectionConfidence: 0.5,
+          minTrackingConfidence: 0.5
+        });
+
+        poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+          baseOptions: {
+            modelAssetPath:
+              "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+            delegate: "GPU"
+          },
+          runningMode: "VIDEO",
+          numPoses: 1,
+          minPoseDetectionConfidence: 0.5,
+          minTrackingConfidence: 0.5
+        });
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          statusEl.textContent = "เบราว์เซอร์นี้ไม่รองรับกล้องในลิงก์ปัจจุบัน กรุณาเปิดผ่าน HTTPS (หรือเปิดใน Chrome บน Android)";
+          return;
+        }
+
+        statusEl.textContent = "พร้อมใช้งานบน Android/PC กด 'เปิดกล้อง' แล้ววางมือท่าเดิมค้างไว้ 5 วินาที";
+        startBtn.disabled = false;
+      } catch (err) {
+        console.error(err);
+        statusEl.textContent = "โหลดโมเดลไม่สำเร็จ: " + err.message;
+      }
+    }
+
+    function drawBoneLine(p1, p2, width = 4) {
+      ctx.beginPath();
+      ctx.moveTo(p1.x * overlay.width, p1.y * overlay.height);
+      ctx.lineTo(p2.x * overlay.width, p2.y * overlay.height);
+      ctx.strokeStyle = "#00ff66";
+      ctx.lineWidth = width;
+      ctx.lineCap = "round";
+      ctx.stroke();
+    }
+
+    function drawJoint(pt, radius = 4) {
+      ctx.beginPath();
+      ctx.arc(pt.x * overlay.width, pt.y * overlay.height, radius, 0, Math.PI * 2);
+      ctx.fillStyle = "#b8ffd4";
+      ctx.fill();
+    }
+
+    function detectLoop(now = performance.now()) {
+      if (!stream || video.readyState < 2) {
+        animFrameId = requestAnimationFrame(detectLoop);
+        return;
+      }
+
+      if (isReadingComplete) {
+        animFrameId = requestAnimationFrame(detectLoop);
+        return;
+      }
+
+      if (lastFrameTimestamp === null) {
+        lastFrameTimestamp = now;
+      }
+      const deltaMs = now - lastFrameTimestamp;
+      lastFrameTimestamp = now;
+
+      if (overlay.width !== video.videoWidth || overlay.height !== video.videoHeight) {
+        overlay.width = video.videoWidth;
+        overlay.height = video.videoHeight;
+      }
+
+      if (video.currentTime !== lastVideoTime) {
+        lastVideoTime = video.currentTime;
+        ctx.clearRect(0, 0, overlay.width, overlay.height);
+
+        const poseResult = poseLandmarker.detectForVideo(video, now);
+        let armDetected = false;
+
+        if (poseResult.landmarks && poseResult.landmarks.length > 0) {
+          const pose = poseResult.landmarks[0];
+          for (const [a, b] of ARM_BONES) {
+            const ptA = pose[a];
+            const ptB = pose[b];
+            if (ptA && ptB && (ptA.visibility ?? 1) > 0.5 && (ptB.visibility ?? 1) > 0.5) {
+              drawBoneLine(ptA, ptB, 6);
+              armDetected = true;
+            }
+          }
+          for (const idx of ARM_JOINTS) {
+            const pt = pose[idx];
+            if (pt && (pt.visibility ?? 1) > 0.5) {
+              drawJoint(pt, 5);
+            }
+          }
+        }
+
+        const handResult = handLandmarker.detectForVideo(video, now);
+        const handsCount = handResult.landmarks ? handResult.landmarks.length : 0;
+
+        if (handsCount > 0) {
+          for (const hand of handResult.landmarks) {
+            for (const [a, b] of HAND_BONES) {
+              drawBoneLine(hand[a], hand[b], 3.5);
+            }
+            for (const pt of hand) {
+              drawJoint(pt, 3.5);
+            }
+          }
+
+          sampledHands.push(normalizeHandLandmarks(handResult.landmarks[0]));
+
+          handDetectedAccumulatedMs += deltaMs;
+          updateHoldCue(true, handDetectedAccumulatedMs);
+
+          const remainingSec = Math.max(
+            0,
+            ((REQUIRED_DETECT_MS - handDetectedAccumulatedMs) / 1000)
+          ).toFixed(1);
+
+          statusEl.textContent = `ตรวจพบมือ ${handsCount} ข้าง${armDetected ? " + แขน" : ""} — อยู่นิ่งๆ อีก ${remainingSec} วินาที`;
+
+          if (handDetectedAccumulatedMs >= REQUIRED_DETECT_MS) {
+            triggerLoadingAndHandLuck();
+          }
+        } else {
+          handDetectedAccumulatedMs = 0;
+          sampledHands = [];
+          updateHoldCue(false, 0);
+          statusEl.textContent = armDetected
+            ? "ตรวจพบแขน — ยื่นมือเข้ามาในกรอบเพื่อเริ่มนับ 5 วินาที"
+            : "ยกมือขึ้นมาในกรอบกล้องค้างไว้ 5 วินาที";
+        }
+      }
+
+      animFrameId = requestAnimationFrame(detectLoop);
+    }
+
+    function getAndroidCameraError(err) {
+      switch (err?.name) {
+        case "NotAllowedError":
+        case "SecurityError":
+          return "ไม่ได้รับสิทธิ์เข้าถึงกล้อง กรุณาเปิดผ่าน HTTPS ใน Chrome บน Android และอนุญาตสิทธิ์กล้องในการตั้งค่าเว็บ";
+        case "OverconstrainedError":
+          return "กล้องบนเครื่องไม่รองรับความละเอียดหรือเลนส์ที่ร้องขอ";
+        case "NotFoundError":
+          return "ไม่พบกล้องบนอุปกรณ์นี้";
+        case "NotReadableError":
+          return "กล้องกำลังถูกแอปอื่นใช้งานอยู่ กรุณาปิดแอปกล้องอื่นแล้วลองใหม่";
+        default:
+          return "ไม่สามารถเปิดกล้องได้: " + (err?.message || err?.name || "ไม่ทราบสาเหตุ");
+      }
+    }
+
+    async function requestStreamWithFallback(mode) {
+      const attempts = [
+        { video: { facingMode: { ideal: mode }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false },
+        { video: { facingMode: mode }, audio: false },
+        { video: true, audio: false }
+      ];
+
+      let lastErr = null;
+      for (const constraints of attempts) {
+        try {
+          return await navigator.mediaDevices.getUserMedia(constraints);
+        } catch (err) {
+          lastErr = err;
+          if (err.name !== "OverconstrainedError" && err.name !== "TypeError") {
+            throw err;
+          }
+        }
+      }
+      throw lastErr;
+    }
+
+    async function startCamera() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        statusEl.textContent = "ไม่สามารถเข้าถึงกล้องได้: ต้องเปิดผ่าน HTTPS (หรือเปิดใน Chrome บน Android)";
+        return;
+      }
+
+      stopCamera();
+      resetFortuneFlow();
+      playPromptBtn.classList.remove("visible");
+
+      try {
+        stream = await requestStreamWithFallback(facingMode);
+        video.muted = true;
+        video.playsInline = true;
+        video.srcObject = stream;
+
+        const isFront = facingMode === "user";
+        video.classList.toggle("mirror", isFront);
+        overlay.classList.toggle("mirror", isFront);
+
+        try {
+          await video.play();
+        } catch (playErr) {
+          console.warn("Autoplay blocked on mobile:", playErr);
+          playPromptBtn.classList.add("visible");
+          statusEl.textContent = "แตะปุ่ม 'แตะเพื่อเริ่มเล่นวิดีโอ' เพื่อแสดงภาพจากกล้องบน Android";
+        }
+
+        switchBtn.disabled = false;
+        stopBtn.disabled = false;
+        lastVideoTime = -1;
+        animFrameId = requestAnimationFrame(detectLoop);
+      } catch (err) {
+        console.error("Camera error:", err);
+        statusEl.textContent = getAndroidCameraError(err);
+      }
+    }
+
+    function stopCamera() {
+      if (animFrameId) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+      }
+      if (loadingTimeoutId) {
+        clearTimeout(loadingTimeoutId);
+        loadingTimeoutId = null;
+      }
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+      }
+      video.srcObject = null;
+      playPromptBtn.classList.remove("visible");
+      ctx.clearRect(0, 0, overlay.width, overlay.height);
+      updateHoldCue(false, 0);
+      loadingScreen.classList.remove("active");
+      resultScreen.classList.remove("active");
+      switchBtn.disabled = true;
+      stopBtn.disabled = true;
+      statusEl.textContent = "ปิดกล้องแล้ว";
+    }
+
+    startBtn.addEventListener("click", startCamera);
+    playPromptBtn.addEventListener("click", async () => {
+      try {
+        await video.play();
+        playPromptBtn.classList.remove("visible");
+        statusEl.textContent = "ยกมือขึ้นมาในกรอบกล้องค้างไว้ 5 วินาที";
+      } catch (err) {
+        statusEl.textContent = "ยังเล่นวิดีโอไม่ได้: " + err.message;
+      }
+    });
+    switchBtn.addEventListener("click", () => {
+      facingMode = facingMode === "user" ? "environment" : "user";
+      startCamera();
+    });
+    stopBtn.addEventListener("click", stopCamera);
+    retryBtn.addEventListener("click", resetFortuneFlow);
+
+    initModels();
+  </script>
+</body>
+</html>
